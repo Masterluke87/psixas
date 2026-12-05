@@ -531,7 +531,7 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         [3]: Copy C to Caug and rebuild and diagonalize the Fock matrix
         """
 
-        from .kshelper import augBas 
+        from ..helper.kshelper import augBas 
 
         printHeader("Using Augmentation Basis Set:",2)
         

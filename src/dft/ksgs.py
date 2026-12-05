@@ -97,10 +97,28 @@ def DFTGroundState(mol,func,**kwargs):
                 options["BASIS"],puream=True,return_atomlist=True)
         sad_fitting_list = psi4.core.BasisSet.build(mol,"DF_BASIS_SAD",
                 psi4.core.get_option("SCF", "DF_BASIS_SAD"),puream=True, return_atomlist=True)
-        SAD = psi4.core.SADGuess.build_SAD(wfn.basisset(), sad_basis_list)
-        SAD.set_atomic_fit_bases(sad_fitting_list)
-        SAD.compute_guess()
-        Da = SAD.Da().np
+        try:
+            SAD = psi4.core.SADGuess.build_SAD(wfn.basisset(), sad_basis_list)
+            SAD.set_atomic_fit_bases(sad_fitting_list)
+            SAD.compute_guess()
+            Da = SAD.Da().np
+        except RuntimeError:
+            # psi4 1.10.1-1.11 (pybind11 3): the build_SAD binding returns by
+            # value and raises (fixed upstream, psi4 #3480 -> 1.12). Same SAD
+            # density via the HF object's own guess(); GUESS is set only for
+            # that call and restored, changed-flag included.
+            uhf.set_sad_basissets(sad_basis_list)
+            uhf.set_sad_fitting_basissets(sad_fitting_list)
+            guess_prev = psi4.core.get_local_option("SCF", "GUESS")
+            guess_changed = psi4.core.has_local_option_changed("SCF", "GUESS")
+            try:
+                psi4.core.set_local_option("SCF", "GUESS", "SAD")
+                uhf.guess()
+            finally:
+                psi4.core.set_local_option("SCF", "GUESS", guess_prev)
+                if not guess_changed:
+                    psi4.core.revoke_local_option_changed("SCF", "GUESS")
+            Da = np.copy(uhf.Da().np)
 
         Dhelp = -1.0 * np.copy(Da)
         Dhelp = A.T @ S.T @ Dhelp @ S @ A

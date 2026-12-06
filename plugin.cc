@@ -53,6 +53,8 @@ int read_options(std::string name, Options& options)
         options.add_int("DIIS_LEN", 6);
 	    options.add_str("DIIS_MODE","ADIIS+CDIIS");
 	    options.add_double("VSHIFT",0.0);
+	    /*- Density mixing D <- (1-DMIX) D_old + DMIX D_new in place of Fock damping (DAMP); 0 = off. GS: mixing while above DIIS_EPS, DIIS alone below. EX: mixing throughout, DIIS added below DIIS_EPS. For metal clusters and small-gap systems; 0.05 is a good start. -*/
+	    options.add_double("DMIX",0.0);
 	    options.add_int("MAXITER",100);
         options.add_array("ORBS");
         options.add_array("OCCS");

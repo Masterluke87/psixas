@@ -32,6 +32,7 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         "BASIS"     : psi4.core.get_global_option('BASIS'),
         "GAMMA"     : float(psi4.core.get_local_option("PSIXAS","DAMP")),
         "VSHIFT"    : float(psi4.core.get_local_option("PSIXAS","VSHIFT")),
+        "DMIX"      : float(psi4.core.get_local_option("PSIXAS","DMIX")),
         "DIIS_LEN"  : int(psi4.core.get_local_option("PSIXAS","DIIS_LEN")),
         "DIIS_MODE" : psi4.core.get_local_option("PSIXAS","DIIS_MODE"),
         "DIIS_EPS"  : float(psi4.core.get_local_option("PSIXAS","DIIS_EPS")),
@@ -172,8 +173,18 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         jk.set_omega(sup.x_omega())
         jk.set_do_wK(True)
     jk.initialize()
-    jk.C_left_add(Cocca)
-    jk.C_left_add(Coccb)
+    if options["DMIX"] > 0.0:
+        # density mixing: J/K see a factor X of the mixed density (X X^T = D),
+        # which is not idempotent; Cocca/Coccb stay the true orbitals
+        Xa = psi4.core.Matrix(nbf,nbf)
+        Xb = psi4.core.Matrix(nbf,nbf)
+        Xa.np[:] = Cocca.np
+        Xb.np[:] = Coccb.np
+        jk.C_left_add(Xa)
+        jk.C_left_add(Xb)
+    else:
+        jk.C_left_add(Cocca)
+        jk.C_left_add(Coccb)
 
     psi4.core.print_out(sup.description())
     psi4.core.print_out(sup.citation())
@@ -315,7 +326,7 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
                 diis_counter = 0
                 psi4.core.print_out("Resetting DIIS\n")
 
-        elif (options["MIXMODE"] == "DAMP") and (SCF_ITER>1):
+        elif (options["MIXMODE"] == "DAMP") and (SCF_ITER>1) and (options["DMIX"] <= 0.0):
             # Use Damping to obtain the new Fock matrices
             Fa = (1-options["GAMMA"]) * np.copy(Fa) + (options["GAMMA"]) * FaOld
             Fb = (1-options["GAMMA"]) * np.copy(Fb) + (options["GAMMA"]) * FbOld
@@ -456,7 +467,16 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         Db     = Coccb.np @ Coccb.np.T
         myTimer.addEnd("SetOcc")
 
+        # DError is the unmixed change: the mixed step is scaled by DMIX and
+        # would look converged too early
         DError = (np.sum((DaOld-Da)**2)**0.5 + np.sum((DbOld-Db)**2)**0.5)
+        if options["DMIX"] > 0.0:
+            if SCF_ITER > 1:
+                Da = (1.0-options["DMIX"])*DaOld + options["DMIX"]*Da
+                Db = (1.0-options["DMIX"])*DbOld + options["DMIX"]*Db
+            for _X, _D in ((Xa, Da), (Xb, Db)):
+                _w, _U = np.linalg.eigh(_D)
+                _X.np[:] = _U * np.sqrt(np.clip(_w, 0.0, None))
         EError = (SCF_E - Eold)
         DIISError = (np.sum(diisa_e**2)**0.5 + np.sum(diisb_e**2)**0.5)
 

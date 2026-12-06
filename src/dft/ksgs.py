@@ -23,6 +23,7 @@ def DFTGroundState(mol,func,**kwargs):
         "PREFIX"    : psi4.core.get_local_option("PSIXAS","PREFIX"),
         "E_CONV"    : float(psi4.core.get_local_option("PSIXAS","E_GS_CONV")),
         "D_CONV"    : float(psi4.core.get_local_option("PSIXAS","D_GS_CONV")),
+        "DMIX"      : float(psi4.core.get_local_option("PSIXAS","DMIX")),
         "MAXITER"   : int(psi4.core.get_local_option("PSIXAS","MAXITER")),
         "BASIS"     : psi4.core.get_global_option('BASIS'),
         "GAMMA"     : float(psi4.core.get_local_option("PSIXAS","DAMP")),
@@ -134,8 +135,17 @@ def DFTGroundState(mol,func,**kwargs):
         jk.set_omega(sup.x_omega())
         jk.set_do_wK(True)
     jk.initialize()
-    jk.C_left_add(Cocca)
-    jk.C_left_add(Coccb)
+    if options["DMIX"] > 0.0:
+        # density mixing: J/K see a factor X of the mixed density (X X^T = D)
+        Xa = psi4.core.Matrix(nbf,nbf)
+        Xb = psi4.core.Matrix(nbf,nbf)
+        Xa.np[:, :nalpha] = Cocca.np
+        Xb.np[:, :nbeta] = Coccb.np
+        jk.C_left_add(Xa)
+        jk.C_left_add(Xb)
+    else:
+        jk.C_left_add(Cocca)
+        jk.C_left_add(Coccb)
 
     Da_m = psi4.core.Matrix(nbf,nbf)
     Db_m = psi4.core.Matrix(nbf,nbf)
@@ -239,7 +249,12 @@ def DFTGroundState(mol,func,**kwargs):
         diis.add(Fa,Fb,Da,Db,np.concatenate((diisa_e,diisb_e)))
 
 
-        if ("DIIS" in options["MIXMODE"]) and (SCF_ITER>1):
+        # DMIX>0: density mixing replaces Fock damping while above DIIS_EPS;
+        # below it DIIS takes over alone
+        dmix_on = options["DMIX"] > 0.0 and options["MIXMODE"] == "DAMP"
+        if dmix_on:
+            pass
+        elif ("DIIS" in options["MIXMODE"]) and (SCF_ITER>1):
             # Extrapolate alpha & beta Fock matrices separately
             (Fa,Fb) = diis.extrapolate(DIISError)
             diis_counter += 1
@@ -278,6 +293,13 @@ def DFTGroundState(mol,func,**kwargs):
         """
 
         DError = (np.sum((DaOld-Da)**2)**0.5 + np.sum((DbOld-Db)**2)**0.5)
+        if dmix_on and SCF_ITER > 1:
+            Da = (1.0-options["DMIX"])*DaOld + options["DMIX"]*Da
+            Db = (1.0-options["DMIX"])*DbOld + options["DMIX"]*Db
+        if options["DMIX"] > 0.0:
+            for _X, _D in ((Xa, Da), (Xb, Db)):
+                _w, _U = np.linalg.eigh(_D)
+                _X.np[:] = _U * np.sqrt(np.clip(_w, 0.0, None))
         EError = (SCF_E - Eold)
         DIISError = (np.sum(diisa_e**2)**0.5 + np.sum(diisb_e**2)**0.5)
      

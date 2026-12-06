@@ -6,7 +6,7 @@ Created on Sun Aug 19 01:57:59 2018
 """
 import psi4
 import numpy as np
-from psixas.src.helper.kshelper import diag_H,ACDIIS,Timer,printHeader
+from psixas.src.helper.kshelper import diag_H,ACDIIS,Timer,printHeader,add_h_extra
 from psixas.src.helper.kshelper import MoldenWriter
 import os.path
 import time
@@ -56,6 +56,8 @@ def DFTGroundState(mol,func,**kwargs):
     if wfn.basisset().has_ECP():
         ECP = mints.ao_ecp()
         H += ECP
+
+    H = add_h_extra(H, kwargs.get("h_extra"), wfn.basisset(), "GS")
 
     A = mints.ao_overlap()
     A.power(-0.5,1.e-16)

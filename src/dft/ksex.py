@@ -28,7 +28,9 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         "PREFIX"    : psi4.core.get_local_option("PSIXAS","PREFIX"),
         "E_CONV"    : float(psi4.core.get_local_option("PSIXAS","E_EX_CONV")),
         "D_CONV"    : float(psi4.core.get_local_option("PSIXAS","D_EX_CONV")),
-        "MAXITER"   : int(psi4.core.get_local_option("PSIXAS","MAXITER")), 
+        "MAXITER"   : int(psi4.core.get_local_option("PSIXAS","EX_MAXITER"))
+                      or int(psi4.core.get_local_option("PSIXAS","MAXITER")),
+        "ACCEPT_MAXITER" : bool(psi4.core.get_local_option("PSIXAS","EX_ACCEPT_MAXITER")),
         "BASIS"     : psi4.core.get_global_option('BASIS'),
         "GAMMA"     : float(psi4.core.get_local_option("PSIXAS","DAMP")),
         "VSHIFT"    : float(psi4.core.get_local_option("PSIXAS","VSHIFT")),
@@ -225,6 +227,7 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
 
     diis_counter = 0
     myTimer = Timer()
+    ex_converged = True
     for SCF_ITER in range(1, options["MAXITER"] + 1):
         myTimer.addStart("SCF")
 
@@ -495,10 +498,19 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
 
 
         if SCF_ITER == options["MAXITER"]:
+            if options["ACCEPT_MAXITER"] and options["VSHIFT"] == 0.0:
+                psi4.core.print_out("\nEX NOT CONVERGED: MAXITER {:d} reached, last iterate kept "
+                                    "(EX_ACCEPT_MAXITER)\n".format(SCF_ITER))
+                ex_converged = False
+                break
+            if options["ACCEPT_MAXITER"]:
+                psi4.core.print_out("\nEX_ACCEPT_MAXITER ignored: VSHIFT is on, so the virtual "
+                                    "orbital energies of the last iterate are shifted\n")
             psi4.core.clean()
             np.savez(options["PREFIX"]+'_exorbs',Ca=Ca,Cb=Cb,occa=occa,occb=occb,epsa=epsa,epsb=epsb,orbitals=orbitals)
             raise Exception("Maximum number of SCF cycles exceeded.")
 
+    psi4.core.set_variable('EX CONVERGED', 1.0 if ex_converged else 0.0)
     psi4.core.print_out("\n\n{:>20} {:12.8f} [Ha] \n".format("FINAL EX SCF ENERGY:",SCF_E))
     gsE = psi4.variable('GS ENERGY')
     if gsE!=0.0:

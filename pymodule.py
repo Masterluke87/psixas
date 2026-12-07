@@ -50,6 +50,13 @@ def run_psixas(name, **kwargs):
 
     >>> energy('psixas')
 
+    Optional keyword h_extra: a callable h_extra(basisset) -> (nbf, nbf) AO
+    matrix, added to the core Hamiltonian T + V (+ ECP) in every basis PSIXAS
+    builds (GS, EX and the USE_AUG basis), e.g. a model-core-potential
+    projector, an embedding potential or a static field. It is not a psi4
+    option (options cannot hold a callable). Pass the same h_extra to every
+    call of a GS/EX sequence: EX restarts from the GS orbitals.
+
     """
     lowername = name.lower()
     kwargs = p4util.kwargs_lower(kwargs)
@@ -59,6 +66,7 @@ def run_psixas(name, **kwargs):
 
     mol  = kwargs["molecule"]
     func = kwargs["functional"]
+    h_extra = kwargs.get("h_extra")
 
     tmp = psi4.core.get_local_option("PSIXAS","MODE")
 
@@ -69,7 +77,7 @@ def run_psixas(name, **kwargs):
         raise Exception("Wrong mode, possible values are GS, LOC, EX, SPEC.")
 
     if "GS" in mode:
-        DFTGroundState(mol,func,PREFIX=psi4.core.get_local_option("PSIXAS","PREFIX"))
+        DFTGroundState(mol,func,PREFIX=psi4.core.get_local_option("PSIXAS","PREFIX"),h_extra=h_extra)
 
     if "LOC" in mode:
         loc_sub = np.array(psi4.core.get_local_option("PSIXAS","LOC_SUB"),dtype=np.int32)
@@ -153,7 +161,7 @@ def run_psixas(name, **kwargs):
             raise Exception("Input arrays have inconsistent length"+" ".join(str(lens)))
         for i in range(len(orbs)):
             orbitals.append({"orb" : orbs[i],"spin": spin[i].lower(),"occ" : occs[i], "frz" : freeze[i]=="T","DoOvl":ovl[i] == "T" })
-        DFTExcitedState(mol,func,orbitals)
+        DFTExcitedState(mol,func,orbitals,h_extra=h_extra)
 
     if ("SPEC" in mode):
         CalcSpec(mol,func)

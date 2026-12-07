@@ -6,7 +6,7 @@ Created on Sun Aug 19 18:30:31 2018
 
 Module to perform excited state calculations
 """
-from psixas.src.helper.kshelper import diag_H,Timer, ACDIIS,printHeader
+from psixas.src.helper.kshelper import diag_H,Timer, ACDIIS,printHeader,add_h_extra
 from psixas.src.helper.kshelper import MoldenWriter
 import numpy as np
 import os
@@ -103,6 +103,7 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
    
     uhf   = psi4.core.UHF(wfn,sup)  #This object is needed to write out a molden file later
     psi4.core.reopen_outfile()
+    H = add_h_extra(H, kwargs.get("h_extra"), wfn.basisset(), "EX")
     """
     Form initial denisty
     """
@@ -616,6 +617,8 @@ def DFTExcitedState(mol,func,orbitals,**kwargs):
         if aug_basis.has_ECP():
             ECP = aug_mints.ao_ecp()
             Haug += ECP                
+
+        Haug = add_h_extra(Haug, kwargs.get("h_extra"), aug_basis, "augmented")
         
         augNbf = Aaug.shape[1]
         psi4.core.print_out("\nNew basis size: {}\n\n".format(augNbf))   

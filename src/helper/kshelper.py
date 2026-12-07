@@ -130,6 +130,25 @@ def MoldenWriter(filename, wavefunction, CaIn, CbIn, eps_a, eps_b,occa,occb):
     
     
 
+def add_h_extra(H, h_extra, basis, where):
+    """
+    Add a user-supplied one-electron term to a core Hamiltonian.
+
+    h_extra is the optional h_extra keyword of energy('psixas', ...): a callable
+    taking a psi4.core.BasisSet and returning an (nbf, nbf) AO matrix for that
+    basis. It is called once per core Hamiltonian PSIXAS builds (GS, EX and the
+    USE_AUG basis), so it must work for any basis on the molecule.
+    """
+    if h_extra is None:
+        return H
+    X = np.asarray(h_extra(basis), dtype=float)
+    if X.shape != H.shape:
+        raise Exception("h_extra returned shape {} for the {} basis, expected {}".format(
+            X.shape, where, H.shape))
+    psi4.core.print_out("\nh_extra: added a one-electron term to H ({} basis, nbf {})\n".format(
+        where, basis.nbf()))
+    return H + X
+
 def diag_H(H, A):
     Hp = A.T @ H @A 
     e, C2 = np.linalg.eigh(Hp)

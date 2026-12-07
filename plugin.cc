@@ -54,6 +54,10 @@ int read_options(std::string name, Options& options)
 	    options.add_str("DIIS_MODE","ADIIS+CDIIS");
 	    options.add_double("VSHIFT",0.0);
 	    options.add_int("MAXITER",100);
+	    /*- EX only: its own iteration cap; 0 = MAXITER (which then caps GS and EX alike) -*/
+	    options.add_int("EX_MAXITER",0);
+	    /*- EX only: on reaching the iteration cap, keep the last iterate and finish EX (incl. USE_AUG) and SPEC instead of raising; the output says EX NOT CONVERGED and the psi4 variable EX CONVERGED is 0. Not with VSHIFT on. -*/
+	    options.add_bool("EX_ACCEPT_MAXITER",false);
         options.add_array("ORBS");
         options.add_array("OCCS");
         options.add_array("SPIN");
